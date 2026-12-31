@@ -105,7 +105,7 @@ export function PageHero({
 
 export function SearchPill({ action, name = "q", placeholder, defaultValue, button, hidden }: { action: string; name?: string; placeholder: string; defaultValue?: string; button?: string; hidden?: Record<string, string> }) {
   return (
-    <form action={action} method="get" role="search" className="flex items-center bg-white rounded-full shadow-pop pl-5 pr-1.5 py-1.5 max-w-[540px] border border-white">
+    <form action={action} method="get" role="search" data-search className="flex items-center bg-white rounded-full shadow-pop pl-5 pr-1.5 py-1.5 max-w-[540px] border border-white">
       <Icon name="search" size={21} className="text-ink flex-none" />
       <label className="sr-only" htmlFor={`s-${name}`}>{placeholder}</label>
       <input id={`s-${name}`} name={name} defaultValue={defaultValue} placeholder={placeholder} className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-[14.5px] placeholder:text-ink-2 focus:outline-none" />
@@ -238,7 +238,7 @@ export function HubContent({ title, body, faq, faqTitle }: { title: string; body
       {faq.length > 0 && (
         <div>
           <h2 className="text-[26px] md:text-[30px] leading-tight">{faqTitle}</h2>
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 space-y-2" data-faq>
             {faq.map((f, i) => (
               <details key={i} className="card px-4 py-3 group">
                 <summary className="cursor-pointer font-semibold text-[15px]">{f.q}</summary>

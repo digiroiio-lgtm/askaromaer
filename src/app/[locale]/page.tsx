@@ -51,7 +51,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               {t.home.heroTitle2} <em className="text-brand italic">{t.home.heroAccent}</em>
             </h1>
             <p className="mt-4 text-[16px] md:text-[17.5px] text-ink leading-[1.5] max-w-[470px]">{t.home.heroText}</p>
-            <form action={href(locale, "/questions")} method="get" role="search" className="mt-6 flex items-center bg-white rounded-full shadow-pop pl-5 pr-1.5 py-1.5 max-w-[490px]">
+            <form action={href(locale, "/questions")} method="get" role="search" data-search className="mt-6 flex items-center bg-white rounded-full shadow-pop pl-5 pr-1.5 py-1.5 max-w-[490px]">
               <Icon name="search" size={21} className="text-ink flex-none" />
               <label htmlFor="hero-q" className="sr-only">{t.home.searchPlaceholder}</label>
               <input id="hero-q" name="q" placeholder={t.home.searchPlaceholder} className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-[14.5px] placeholder:text-ink focus:outline-none" />

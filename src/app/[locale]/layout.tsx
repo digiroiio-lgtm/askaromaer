@@ -8,6 +8,8 @@ import { Analytics } from "@/components/Analytics";
 import { resolveLocale } from "@/i18n";
 import { hreflangCodes, href } from "@/i18n/config";
 import { SITE_URL } from "@/lib/constants";
+import { getCurrentUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 export const viewport: Viewport = { themeColor: "#0e3d3b", width: "device-width", initialScale: 1 };
 
@@ -28,6 +30,8 @@ export const dynamic = "force-dynamic";
 
 export default async function LocaleLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale, t } = await resolveLocale(params);
+  const me = await getCurrentUser();
+  const userType = !me ? "visitor" : can.isAdmin(me) ? "admin" : me.roamer?.status === "APPROVED" ? "roamer" : "traveler";
   return (
     <html lang={hreflangCodes[locale]}>
       <body className="min-h-screen flex flex-col">
@@ -41,7 +45,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         <Header locale={locale} t={t} />
         <main id="main" className="flex-1">{children}</main>
         <Footer locale={locale} t={t} />
-        <Suspense><Analytics t={t.consent} /></Suspense>
+        <Suspense><Analytics t={t.consent} userType={userType} uiLocale={locale} /></Suspense>
       </body>
     </html>
   );

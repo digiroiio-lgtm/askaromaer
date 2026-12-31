@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef } from "react";
+import { track } from "@/lib/track";
 import { useRouter } from "next/navigation";
 import type { FormState } from "@/actions/state";
 import { Notice } from "./ui";
@@ -16,6 +17,8 @@ export function ActionForm({
   className = "space-y-4",
   hidden,
   resetOnSuccess,
+  formName,
+  okEvent,
 }: {
   action: (s: FormState, fd: FormData) => Promise<FormState>;
   locale: string;
@@ -23,10 +26,19 @@ export function ActionForm({
   className?: string;
   hidden?: Record<string, string>;
   resetOnSuccess?: boolean;
+  /** GA4: form_start / form_error name */
+  formName?: string;
+  /** GA4: event fired when the action succeeds without redirecting */
+  okEvent?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.error || state.fields) track("form_error", { form: formName ?? "form", fields: Object.keys(state.fields ?? {}).join(",") || undefined });
+    if (state.ok && okEvent) track(okEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
   useEffect(() => {
     if (state.ok && resetOnSuccess) ref.current?.reset();
     if (state.redirectTo) router.push(state.redirectTo);
@@ -37,6 +49,7 @@ export function ActionForm({
      <PendingCtx.Provider value={pending}>
       {/* Submit manually so React does not reset the fields when validation fails */}
       <form
+        data-form={formName}
         ref={ref}
         className={className}
         noValidate

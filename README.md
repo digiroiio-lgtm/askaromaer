@@ -49,6 +49,8 @@ Production: `npm run build && npm start`. Use `SEED_MODE=base npm run db:seed` f
 - **`SITE_INDEXABLE=false` (default) makes every page `noindex`.** Set it to `true` only after demo content is removed.
 
 ## Analytics (GA4 + Search Console)
+
+Full event dictionary, parameters and the one-time GA4 setup steps: [docs/analytics.md](docs/analytics.md).
 Off by default. Set these env vars to switch it on:
 - `NEXT_PUBLIC_GA_MEASUREMENT_ID` (`G-XXXXXXXX`): loads GA4 with Consent Mode v2 (denied until the visitor accepts the cookie banner; the choice is kept in `localStorage`, footer link reopens it). Without it no script and no banner.
 - `NEXT_PUBLIC_GSC_VERIFICATION`: token for Search Console "HTML tag" verification (adds `google-site-verification`).

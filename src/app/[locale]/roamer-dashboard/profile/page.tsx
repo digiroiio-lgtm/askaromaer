@@ -34,7 +34,7 @@ export default async function PanelProfilePage({ params, searchParams }: Props) 
           <p className="text-[13px] font-semibold text-brand">{t.become.stepLabel2}</p>
           <h2 className="text-[26px] mt-1">{t.panel.completeTitle}</h2>
           <p className="text-[14px] text-ink-2 mt-1">{t.panel.completeText}</p>
-          <ActionForm action={completeRoamerApplicationAction} locale={locale} className="space-y-4 mt-4">
+          <ActionForm action={completeRoamerApplicationAction} locale={locale} formName="roamer_apply_2" className="space-y-4 mt-4">
             <Input name="headline" label={t.become.headline} maxLength={120} required />
             <Textarea name="bio" label={t.become.bio} rows={5} minLength={40} required />
             <CheckGroup name="expertise" label={t.become.expertise} options={cats.map((c) => ({ value: c.slug, label: c.name }))} columns={3} />

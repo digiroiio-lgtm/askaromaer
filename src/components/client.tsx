@@ -24,7 +24,7 @@ export function AutoFilterForm({ children, className, id }: { children: React.Re
     start(() => router.push(`${pathname}${qs.toString() ? `?${qs}` : ""}`, { scroll: false }));
   };
   return (
-    <form ref={ref} id={id} method="get" className={className} onChange={push} onSubmit={(e) => { e.preventDefault(); push(); }} aria-busy={pending}>
+    <form ref={ref} id={id} method="get" data-search className={className} onChange={push} onSubmit={(e) => { e.preventDefault(); push(); }} aria-busy={pending}>
       {children}
       <noscript><button className="btn btn-primary px-4 py-2 mt-3 text-sm">OK</button></noscript>
     </form>

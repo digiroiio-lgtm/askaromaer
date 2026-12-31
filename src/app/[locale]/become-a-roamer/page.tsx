@@ -142,7 +142,7 @@ export default async function BecomeRoamerPage({ params }: { params: Promise<{ l
               <Link href={href(locale, "/roamer-dashboard")} className="btn btn-primary w-full py-3">{t.become.goPanel}</Link>
             </div>
           ) : (
-            <ActionForm action={applyRoamerStartAction} locale={locale} className="space-y-3.5 mt-4">
+            <ActionForm action={applyRoamerStartAction} locale={locale} formName="roamer_apply" className="space-y-3.5 mt-4">
               <p className="text-[12.5px] font-semibold text-brand">{t.become.stepLabel1}</p>
               {user ? <p className="text-[13px] text-ink-2">{fmt(t.become.loggedInAs, { name: user.name })}</p> : (
                 <>
@@ -194,7 +194,7 @@ export default async function BecomeRoamerPage({ params }: { params: Promise<{ l
 
       <section className="container-x mt-12 max-w-[860px]">
         <h2 className="text-[30px]">{t.become.faqTitle}</h2>
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-2" data-faq>
           {t.become.faq.map((f) => (
             <details key={f.q} className="card px-5 py-4 group">
               <summary className="cursor-pointer font-semibold text-ink flex justify-between gap-4 list-none">{f.q}<Icon name="chevronDown" size={18} className="group-open:rotate-180 transition flex-none" /></summary>

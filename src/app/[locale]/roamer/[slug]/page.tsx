@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
 import { buildMetadata, breadcrumbLd, abs } from "@/lib/seo";
+import { TrackOnMount } from "@/components/Analytics";
 import { getRoamerBySlug, getGuides, getReviews, getCityCategoryCounts } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -91,6 +92,7 @@ export default async function RoamerProfilePage({ params }: Props) {
 
   return (
     <>
+      <TrackOnMount name="view_item" params={{ item_type: "roamer", item_id: r.slug, city: r.citySlug, value: r.minPrice ? r.minPrice.cents / 100 : undefined, currency: r.minPrice?.currency }} />
       <JsonLd data={[ld, breadcrumbLd([{ name: t.nav.home, url: href(locale) }, { name: t.nav.roamers, url: href(locale, "/roamers") }, { name: r.cityName, url: href(locale, `/roamers/${r.citySlug}`) }, { name: r.name, url: profileUrl }])]} />
       <div className="container-x pt-4">
         <Breadcrumbs items={[{ name: t.nav.home, href: href(locale) }, { name: t.nav.roamers, href: href(locale, "/roamers") }, { name: r.cityName, href: href(locale, `/roamers/${r.citySlug}`) }, { name: r.name }]} />

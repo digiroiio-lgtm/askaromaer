@@ -27,7 +27,7 @@ export default async function AskPage({ params, searchParams }: Props) {
       <p className="text-ink-2 mt-2">{t.questions.askIntro}</p>
       <div className="card p-5 md:p-7 mt-6">
         {user ? (
-          <ActionForm action={askQuestionAction} locale={locale} className="space-y-5">
+          <ActionForm action={askQuestionAction} locale={locale} formName="ask_question" className="space-y-5">
             <Input name="title" label={t.questions.fieldTitle} placeholder={t.questions.fieldTitleHint} defaultValue={one(sp, "title")} required minLength={12} maxLength={160} />
             <div className="grid sm:grid-cols-2 gap-4">
               <Select name="city" label={t.questions.fieldCity} defaultValue={one(sp, "city") || cities[0]?.slug} options={cities.map((c) => ({ value: c.slug, label: c.name }))} />

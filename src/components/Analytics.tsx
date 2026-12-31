@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
-import { GA_ID, track } from "@/lib/track";
+import { GA_ID, GA_DEBUG, pageContext, track, setTrackingAllowed, isTrackingAllowed } from "@/lib/track";
 import type { Dictionary } from "@/i18n/dictionaries/tr";
 
 const KEY = "ar_consent";
@@ -25,7 +25,7 @@ function saveChoice(v: Exclude<Choice, null>) {
 }
 
 /** GA4 (Consent Mode v2) + cookie banner. Renders nothing when NEXT_PUBLIC_GA_MEASUREMENT_ID is not set. */
-export function Analytics({ t }: { t: Dictionary["consent"] }) {
+export function Analytics({ t, userType, uiLocale }: { t: Dictionary["consent"]; userType: string; uiLocale: string }) {
   const [choice, setChoice] = useState<Choice>(null);
   const [ready, setReady] = useState(false);
   const [reopen, setReopen] = useState(false);
@@ -44,23 +44,89 @@ export function Analytics({ t }: { t: Dictionary["consent"] }) {
   useEffect(() => {
     if (!GA_ID || !ready || !window.gtag) return;
     window.gtag("consent", "update", { analytics_storage: choice === "granted" ? "granted" : "denied" });
-  }, [choice, ready]);
+    setTrackingAllowed(choice === "granted");
+    if (choice === "granted") window.gtag("set", "user_properties", { user_type: userType, ui_locale: uiLocale });
+  }, [choice, ready, userType, uiLocale]);
 
   // page views on route change
   useEffect(() => {
     if (!GA_ID || choice !== "granted") return;
-    track("page_view", { page_path: pathname + (search ? `?${search}` : ""), page_location: window.location.href });
+    // gtag is defined by the init script (afterInteractive); wait for the consent update to have run
+    let tries = 0;
+    const fire = () => {
+      if (window.gtag && isTrackingAllowed()) {
+        track("page_view", { page_path: pathname + (search ? `?${search}` : ""), page_location: window.location.href });
+        flushQueued();
+      } else if (tries++ < 20) setTimeout(fire, 250);
+    };
+    fire();
   }, [pathname, search, choice]);
+
+  // one-shot events queued by server actions (cookie "ar_evt"); dropped when analytics are declined
+  useEffect(() => {
+    if (choice === "denied") clearQueued();
+  }, [choice, pathname]);
+
+  // read depth (50% / 90%) on content pages, once per page
+  useEffect(() => {
+    if (!GA_ID || choice !== "granted") return;
+    const type = pageContextType(pathname);
+    if (!["blog", "question", "guide", "city", "category", "city_category"].includes(type)) return;
+    const done = new Set<number>();
+    const onScroll = () => {
+      const h = document.documentElement;
+      const pct = ((window.scrollY + window.innerHeight) / Math.max(h.scrollHeight, 1)) * 100;
+      for (const m of [50, 90]) if (pct >= m && !done.has(m)) { done.add(m); track("read_depth", { percent: m }); }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [pathname, choice]);
 
   // delegated CTA clicks: <a data-track="name" data-track-page="city">
   useEffect(() => {
     if (!GA_ID) return;
     const onClick = (e: MouseEvent) => {
-      const el = (e.target as Element | null)?.closest?.("[data-track]") as HTMLElement | null;
-      if (el) track("cta_click", { cta: el.dataset.track, page_type: el.dataset.trackPage, link_url: el.getAttribute("href") ?? undefined });
+      const target = e.target as Element | null;
+      const el = target?.closest?.("[data-track]") as HTMLElement | null;
+      if (el) track("cta_click", { cta: el.dataset.track, link_url: el.getAttribute("href") ?? undefined });
+      // generic: <a data-ev="select_item" data-ev-item-type="guide"> -> event select_item {item_type:"guide"}
+      const ev = target?.closest?.("[data-ev]") as HTMLElement | null;
+      if (ev?.dataset.ev) {
+        const params: Record<string, string> = {};
+        for (const [k, v] of Object.entries(ev.dataset)) if (k.startsWith("ev") && k !== "ev" && v) params[k.slice(2).replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase()] = v;
+        track(ev.dataset.ev, params);
+      }
+      const a = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (a && /^https?:/i.test(a.getAttribute("href") ?? "") && a.hostname !== window.location.hostname) track("outbound_click", { link_domain: a.hostname, link_url: a.href });
+    };
+    const onSubmit = (e: Event) => {
+      const f = e.target as HTMLFormElement | null;
+      if (!f?.matches?.("form[data-search]")) return;
+      const q = (f.querySelector('input[name="q"]') as HTMLInputElement | null)?.value?.trim();
+      if (q) track("search", { search_term: q.slice(0, 80) });
+    };
+    const started = new WeakSet<Element>();
+    const onFocus = (e: FocusEvent) => {
+      const f = (e.target as Element | null)?.closest?.("form[data-form]") as HTMLElement | null;
+      if (f && !started.has(f)) { started.add(f); track("form_start", { form: f.dataset.form }); }
+    };
+    const onToggle = (e: Event) => {
+      const d = e.target as HTMLDetailsElement | null;
+      if (d?.tagName === "DETAILS" && d.open && d.closest("[data-faq]")) {
+        const all = Array.from(d.parentElement?.children ?? []);
+        track("faq_open", { question_index: all.indexOf(d) + 1 });
+      }
     };
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("submit", onSubmit);
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("toggle", onToggle, true);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("submit", onSubmit);
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("toggle", onToggle, true);
+    };
   }, []);
 
   if (!GA_ID) return null;
@@ -77,7 +143,7 @@ export function Analytics({ t }: { t: Dictionary["consent"] }) {
         window.gtag = function(){ dataLayer.push(arguments); };
         gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
         gtag('js', new Date());
-        gtag('config', '${GA_ID}', { send_page_view: false });
+        gtag('config', '${GA_ID}', { send_page_view: false${GA_DEBUG ? ', debug_mode: true' : ''} });
       `}</Script>
       <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
       {show && (
@@ -107,8 +173,8 @@ export function TrackOnMount({ name, params, stripParam }: { name: string; param
   useEffect(() => {
     let tries = 0;
     const fire = () => {
-      if (window.gtag) track(name, params);
-      else if (tries++ < 20) setTimeout(fire, 250);
+      if (window.gtag && isTrackingAllowed()) track(name, params);
+      else if (tries++ < 60) setTimeout(fire, 250);
     };
     fire();
     if (stripParam) {
@@ -121,4 +187,26 @@ export function TrackOnMount({ name, params, stripParam }: { name: string; param
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
+}
+
+function pageContextType(pathname: string) {
+  return pageContext(pathname).page_type;
+}
+
+function readQueued(): { name: string; params?: Record<string, string | number> }[] {
+  try {
+    const m = document.cookie.match(/(?:^|; )ar_evt=([^;]*)/);
+    return m ? JSON.parse(decodeURIComponent(m[1])) : [];
+  } catch {
+    return [];
+  }
+}
+function clearQueued() {
+  document.cookie = "ar_evt=; Max-Age=0; path=/";
+}
+function flushQueued() {
+  const q = readQueued();
+  if (!q.length) return;
+  clearQueued();
+  for (const e of q) track(e.name, e.params);
 }

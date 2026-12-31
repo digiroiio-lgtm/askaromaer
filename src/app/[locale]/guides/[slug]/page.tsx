@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
 import { buildMetadata, breadcrumbLd, abs } from "@/lib/seo";
+import { TrackOnMount } from "@/components/Analytics";
 import { getGuideBySlug, getGuides, getReviews } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
 import { canReadGuide } from "@/lib/entitlements";
@@ -58,6 +59,7 @@ export default async function GuidePage({ params }: Props) {
 
   return (
     <>
+      <TrackOnMount name="view_item" params={{ item_type: "guide", item_id: g.slug, value: g.priceCents / 100, currency: g.currency, city: g.citySlug, category: g.categorySlug }} />
       <JsonLd data={[productLd, articleLd, breadcrumbLd([{ name: t.nav.home, url: href(locale) }, { name: t.guides.title, url: href(locale, "/guides") }, { name: g.title, url }])]} />
       <div className="container-x pt-4"><Breadcrumbs items={[{ name: t.nav.home, href: href(locale) }, { name: t.guides.title, href: href(locale, "/guides") }, { name: g.title }]} /></div>
       <div className="container-x mt-5 grid lg:grid-cols-[1fr_360px] gap-8 items-start">

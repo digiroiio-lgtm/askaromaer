@@ -135,7 +135,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
         <section className="card p-5 mt-6" aria-labelledby="your-answer">
           <h2 id="your-answer" className="text-[22px] mb-3">{t.questions.yourAnswer}</h2>
           {user ? (
-            <ActionForm action={answerQuestionAction} locale={locale} hidden={{ questionId: q.id }} resetOnSuccess>
+            <ActionForm action={answerQuestionAction} locale={locale} hidden={{ questionId: q.id }} resetOnSuccess formName="answer" okEvent="answer_posted">
               <Textarea name="body" label={t.questions.yourAnswer} placeholder={t.questions.answerPlaceholder} rows={6} required minLength={20} />
               <SubmitButton>{t.questions.postAnswer}</SubmitButton>
             </ActionForm>

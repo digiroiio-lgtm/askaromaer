@@ -78,7 +78,7 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
         <ul className="absolute right-0 top-full mt-2 w-40 card p-1.5 z-50" role="menu">
           {locales.map((l) => (
             <li key={l}>
-              <a href={target(l)} hrefLang={l} lang={l} role="menuitem" className={`flex justify-between rounded-lg px-3 py-2 text-[14px] hover:bg-cream-2 ${l === locale ? "font-semibold text-brand" : ""}`}>
+              <a href={target(l)} data-ev="language_switch" data-ev-from={locale} data-ev-to={l} hrefLang={l} lang={l} role="menuitem" className={`flex justify-between rounded-lg px-3 py-2 text-[14px] hover:bg-cream-2 ${l === locale ? "font-semibold text-brand" : ""}`}>
                 {localeLabels[l]} <span className="text-muted">{l.toUpperCase()}</span>
               </a>
             </li>

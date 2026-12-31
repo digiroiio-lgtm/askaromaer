@@ -76,7 +76,7 @@ export function RoamerCard({ r, locale, t }: { r: RoamerView } & Ctx) {
   const url = href(locale, `/roamer/${r.slug}`);
   return (
     <article className="card overflow-hidden flex flex-col relative group">
-      <Link href={url} className="relative block h-[165px]" aria-label={r.name}>
+      <Link href={url} data-ev="select_item" data-ev-item-type="roamer" data-ev-item-id={r.slug} className="relative block h-[165px]" aria-label={r.name}>
         <Image src={r.photoUrl ?? "/images/hero/sunset-woman.jpg"} alt={r.name} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover group-hover:scale-[1.03] transition duration-500" />
         {r.rating && (
           <span className="absolute top-2.5 left-2.5 bg-white rounded-full px-2.5 py-1 shadow-card"><Stars value={r.rating.avg} count={r.rating.count} size={14} /></span>
@@ -194,7 +194,7 @@ export function GuideCardH({ g, locale, t }: { g: GuideView } & Ctx) {
 export function GuideTile({ g, locale, t }: { g: GuideView } & Ctx) {
   return (
     <article className="card overflow-hidden flex flex-col group">
-      <Link href={href(locale, `/guides/${g.slug}`)} className="relative block h-[170px]">
+      <Link href={href(locale, `/guides/${g.slug}`)} data-ev="select_item" data-ev-item-type="guide" data-ev-item-id={g.slug} className="relative block h-[170px]">
         <Image src={g.coverUrl} alt="" fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover group-hover:scale-105 transition duration-500" />
         <span className="absolute top-2.5 left-2.5 chip bg-white/95"><Icon name="pin" size={12} className="text-brand" />{g.cityName}</span>
         {g.locale !== locale && <span className="absolute top-2.5 right-2.5 chip bg-white/95 uppercase">{g.locale}</span>}

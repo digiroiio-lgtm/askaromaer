@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, getCurrentUser, hashPassword } from "@/lib/auth";
+import { queueEvent } from "@/lib/events";
 import { notify } from "@/lib/notify";
 import { slugify } from "@/lib/format";
 import { DURATIONS, SPOKEN_LANGUAGES } from "@/lib/constants";
@@ -81,6 +82,7 @@ export async function applyRoamerStartAction(_: FormState, fd: FormData): Promis
     data: { userId, slug: await uniqueSlug(userName), cityId: city.id, yearsInCity: parsed.data.years, headline: "", bio: "", languages: locale, status: "DRAFT" },
   });
   await db.userRole.upsert({ where: { userId_role: { userId, role: "ROAMER" } }, update: {}, create: { userId, role: "ROAMER" } });
+  if (guest?.success) await queueEvent("sign_up", { method: "email" });
   redirect(href(locale, "/roamer-dashboard/profile", { step: "2", started: "1" }));
 }
 

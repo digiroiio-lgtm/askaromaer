@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { queueEvent } from "@/lib/events";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { safeNext } from "@/lib/permissions";
 import { getDictionary } from "@/i18n";
@@ -27,6 +28,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
     data: { name, email, passwordHash: await hashPassword(password), locale, roles: { create: [{ role: "TRAVELER" }] } },
   });
   await createSession(user.id);
+  await queueEvent("sign_up", { method: "email" });
   redirect(safeNext(String(fd.get("next") ?? ""), href(locale, "/account")));
 }
 
@@ -43,6 +45,7 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   if (!user || !ok) return { error: t.auth.invalid };
   if (user.suspended) return { error: t.auth.suspended };
   await createSession(user.id);
+  await queueEvent("login", { method: "email" });
   redirect(safeNext(String(fd.get("next") ?? ""), href(locale, "/account")));
 }
 
