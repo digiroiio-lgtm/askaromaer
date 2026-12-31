@@ -6,10 +6,11 @@ import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
 import { buildMetadata, breadcrumbLd, collectionLd } from "@/lib/seo";
 import { MIN_INDEX_ITEMS } from "@/lib/constants";
-import { getCategories, getCity, getGuides, getQuestions, getRoamers } from "@/lib/queries";
+import { getBlogPosts, getCategories, getCity, getGuides, getQuestions, getRoamers } from "@/lib/queries";
 import { fmt } from "@/lib/format";
 import { Breadcrumbs, HubCta, JsonLd, SectionHeader, CtaBand, EmptyState } from "@/components/ui";
 import { GuideGap } from "@/components/GuideGap";
+import { BlogCard } from "@/components/BlogCard";
 import { GuideTile, QuestionRow, RoamerCard } from "@/components/cards";
 
 type Props = { params: Promise<{ locale: string; city: string; category: string }>; searchParams: Promise<{ requested?: string }> };
@@ -41,6 +42,7 @@ export default async function CityCategoryPage({ params, searchParams }: Props) 
   const d = await load(locale, c, k);
   if (!d) notFound();
   const { city, cat, cats, questions, guides, roamers } = d;
+  const posts = await getBlogPosts(locale, { city: c, category: k, take: 3 });
   const vars = { city: city.name, cityIn: city.locative, category: cat.name };
   const title = fmt(t.cityCategory.title, vars);
   const url = href(locale, `/cities/${c}/${k}`);
@@ -87,6 +89,12 @@ export default async function CityCategoryPage({ params, searchParams }: Props) 
           {cats.filter((x) => x.slug !== k).map((x) => <Link key={x.id} className="chip hover:bg-brand-50" href={href(locale, `/cities/${c}/${x.slug}`)}>{x.name}</Link>)}
         </div>
       </section>
+      {posts.length > 0 && (
+        <section className="container-x mt-10">
+          <SectionHeader title={t.blog.fromBlog} link={href(locale, "/blog")} linkLabel={t.common.seeAll} />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{posts.map((p) => <BlogCard key={p.id} p={p} locale={locale} t={t} />)}</div>
+        </section>
+      )}
       <CtaBand title={t.roamers.bandTitle} text={t.roamers.bandText} cta={t.roamers.bandCta} href={href(locale, "/become-a-roamer")} image="/images/hero/cta-coast.jpg" />
     </>
   );

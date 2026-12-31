@@ -7,6 +7,10 @@ import { db } from "@/lib/db";
 import { date, money, excerpt } from "@/lib/format";
 import { DashShell, SideNav } from "@/components/SideNav";
 import { StatusPill } from "@/components/ui";
+import { ConfirmButton } from "@/components/client";
+import { BlogEditor } from "@/components/BlogEditor";
+import { getAllCities, getCategories } from "@/lib/queries";
+import { setBlogStatusAction, deleteBlogPostAction } from "@/actions/blog";
 import { decideGuideAction, decideRoamerAction, refundPaymentAction, resolveReportAction, setContentStatusAction, setFeeAction, userAdminAction, verifyRoamerAction } from "@/actions/admin";
 import { one, type SP } from "@/components/filters";
 
@@ -28,7 +32,7 @@ export default async function AdminPage({ params, searchParams }: Props) {
   const { locale, t } = await resolveLocale(params);
   const me = await requireAdmin(locale);
   const tab = one(await searchParams, "tab") || "roamers";
-  const tabs = ["roamers", "guides", "gaps", "moderation", "users", "payments", "settings"] as const;
+  const tabs = ["roamers", "guides", "gaps", "moderation", "blog", "users", "payments", "settings"] as const;
   const nav = tabs.map((k) => ({ key: k, label: t.admin[k], href: href(locale, "/admin", { tab: k }) }));
   const T = (s: string) => t.statuses[s as keyof typeof t.statuses] ?? s;
 
@@ -131,6 +135,44 @@ export default async function AdminPage({ params, searchParams }: Props) {
       </div>
       </div>
     );
+  } else if (tab === "blog") {
+    const sp = await searchParams;
+    const edit = one(sp, "edit");
+    const [cities, cats] = await Promise.all([getAllCities(locale), getCategories(locale)]);
+    if (edit) {
+      const post = edit === "new" ? null : await db.blogPost.findUnique({ where: { id: edit }, include: { city: true, category: true } });
+      body = (
+        <div className="card p-6">
+          <Link href={href(locale, "/admin", { tab: "blog" })} className="link-orange text-[14px]">← {t.admin.blog}</Link>
+          <div className="mt-4">
+            <BlogEditor locale={locale} t={t} authorDefault={me.name} cities={cities.map((c) => ({ slug: c.slug, name: c.name }))} cats={cats.map((c) => ({ slug: c.slug, name: c.name }))}
+              post={post ? { id: post.id, title: post.title, summary: post.summary, body: post.body, locale: post.locale, authorName: post.authorName, citySlug: post.city?.slug ?? null, categorySlug: post.category?.slug ?? null, coverUrl: post.coverUrl } : undefined} />
+          </div>
+        </div>
+      );
+    } else {
+      const posts = await db.blogPost.findMany({ orderBy: { updatedAt: "desc" } });
+      body = (
+        <div className="space-y-3">
+          <Link href={href(locale, "/admin", { tab: "blog", edit: "new" })} className="btn btn-primary px-5 py-2.5 text-[14px] inline-flex">{t.admin.blogNew}</Link>
+          {posts.length === 0 && <p className="text-ink-2">{t.admin.blogEmpty}</p>}
+          <ul className="space-y-3">
+            {posts.map((p) => (
+              <li key={p.id} className="card p-4 flex flex-wrap items-center gap-3">
+                <div className="flex-1 min-w-[220px]">
+                  <span className="font-semibold">{p.title}</span>
+                  <p className="text-[12.5px] text-muted">{p.locale.toUpperCase()} · /blog/{p.slug} · {date(p.updatedAt, locale)}</p>
+                </div>
+                <StatusPill status={p.status} label={T(p.status)} />
+                <Link href={href(locale, "/admin", { tab: "blog", edit: p.id })} className="btn btn-outline px-3 py-1.5 text-[12.5px]">{t.common.edit}</Link>
+                <Btn locale={locale} action={setBlogStatusAction} fields={{ postId: p.id, status: p.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED" }} label={p.status === "PUBLISHED" ? t.admin.blogUnpublish : t.admin.blogPublish} kind={p.status === "PUBLISHED" ? "outline" : "primary"} />
+                <form action={deleteBlogPostAction} className="inline"><input type="hidden" name="locale" value={locale} /><input type="hidden" name="postId" value={p.id} /><ConfirmButton message={t.admin.blogDeleteConfirm} className="btn border border-rose-300 text-rose-700 bg-white hover:bg-rose-50 px-3 py-1.5 text-[12.5px]">{t.admin.blogDelete}</ConfirmButton></form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
   } else if (tab === "moderation") {
     const [reports, questions, answers] = await Promise.all([
       db.moderationReport.findMany({ orderBy: [{ status: "asc" }, { createdAt: "desc" }], take: 50, include: { reporter: true } }),

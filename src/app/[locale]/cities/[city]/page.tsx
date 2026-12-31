@@ -5,12 +5,13 @@ import { notFound } from "next/navigation";
 import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
 import { buildMetadata, breadcrumbLd, faqLd } from "@/lib/seo";
-import { getAllCities, getCategories, getCity, getCityCategoryCounts, getGuides, getQuestions, getRoamers } from "@/lib/queries";
+import { getAllCities, getBlogPosts, getCategories, getCity, getCityCategoryCounts, getGuides, getQuestions, getRoamers } from "@/lib/queries";
 import { MIN_INDEX_ITEMS } from "@/lib/constants";
 import { fmt, num } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { Breadcrumbs, HubContent, HubCta, JsonLd, SectionHeader, CtaBand, EmptyState } from "@/components/ui";
 import { GuideGap } from "@/components/GuideGap";
+import { BlogCard } from "@/components/BlogCard";
 import { GuideTile, QuestionRow, RoamerCard } from "@/components/cards";
 
 type Props = { params: Promise<{ locale: string; city: string }>; searchParams: Promise<{ requested?: string }> };
@@ -28,6 +29,7 @@ export default async function CityPage({ params, searchParams }: Props) {
   const { city: slug } = await params;
   const city = await getCity(locale, slug);
   if (!city) notFound();
+  const posts = await getBlogPosts(locale, { city: slug, take: 3 });
   const [allCities, cats, counts] = await Promise.all([getAllCities(locale), getCategories(locale), getCityCategoryCounts()]);
   const sameRegion = allCities.filter((c) => c.slug !== slug && c.region === city.region);
   const related = [...sameRegion, ...allCities.filter((c) => c.slug !== slug && c.region !== city.region)].slice(0, 6);
@@ -89,6 +91,12 @@ export default async function CityPage({ params, searchParams }: Props) {
         <SectionHeader title={t.common.otherCities} link={href(locale, "/cities")} linkLabel={t.common.seeAll} />
         <div className="flex flex-wrap gap-2">{related.map((c) => <Link key={c.id} className="chip hover:bg-brand-50" href={href(locale, `/cities/${c.slug}`)}>{c.name}</Link>)}</div>
       </section>
+      {posts.length > 0 && (
+        <section className="container-x mt-10">
+          <SectionHeader title={t.blog.fromBlog} link={href(locale, "/blog")} linkLabel={t.common.seeAll} />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{posts.map((p) => <BlogCard key={p.id} p={p} locale={locale} t={t} />)}</div>
+        </section>
+      )}
       <CtaBand title={t.roamers.bandTitle} text={t.roamers.bandText} cta={t.roamers.bandCta} href={href(locale, "/become-a-roamer")} image="/images/hero/cta-coast.jpg" />
     </>
   );

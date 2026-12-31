@@ -80,3 +80,20 @@ export function faqLd(faq: { q: string; a: string }[]) {
     mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
 }
+
+export function articleLd(m: { url: string; title: string; description: string; image?: string; author: string; published: Date | null; modified: Date; locale: string; section?: string | null }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    mainEntityOfPage: abs(m.url),
+    headline: m.title,
+    description: m.description,
+    image: abs(m.image ?? "/images/hero/home-hero.jpg"),
+    inLanguage: m.locale,
+    author: { "@type": "Person", name: m.author },
+    publisher: { "@type": "Organization", name: "AskARoamer", url: SITE_URL },
+    datePublished: m.published?.toISOString(),
+    dateModified: m.modified.toISOString(),
+    articleSection: m.section ?? undefined,
+  };
+}

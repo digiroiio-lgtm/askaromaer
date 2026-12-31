@@ -8,12 +8,13 @@ type Entry = { path: string; lastmod?: Date; alternates?: readonly Locale[] };
 
 /** Only pages with real content are listed (no empty/thin pages). */
 export async function sitemapEntries(locale: Locale): Promise<Entry[]> {
-  const [categories, cities, roamers, questions, guides] = await Promise.all([
+  const [categories, cities, roamers, questions, guides, posts] = await Promise.all([
     db.category.findMany({ select: { slug: true, _count: { select: { questions: { where: { status: "PUBLISHED" } }, guides: { where: { status: "PUBLISHED" } }, roamers: { where: { status: "APPROVED" } } } } } }),
     db.city.findMany({ include: { _count: { select: { questions: true, roamers: { where: { status: "APPROVED" } }, guides: { where: { status: "PUBLISHED" } } } } } }),
     db.roamerProfile.findMany({ where: { status: "APPROVED", user: { suspended: false } }, select: { slug: true, updatedAt: true } }),
     db.question.findMany({ where: { locale, status: "PUBLISHED", answers: { some: { status: "PUBLISHED" } } }, select: { slug: true, updatedAt: true } }),
     db.guide.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true } }),
+    db.blogPost.findMany({ where: { status: "PUBLISHED", locale }, select: { slug: true, updatedAt: true } }),
   ]);
   const out: Entry[] = ["/", "/cities", "/categories", "/roamers", "/questions", "/guides", "/become-a-roamer"].map((path) => ({ path }));
   for (const c of categories) {
@@ -27,6 +28,8 @@ export async function sitemapEntries(locale: Locale): Promise<Entry[]> {
   for (const [key, n] of counts) if (n >= MIN_INDEX_ITEMS) out.push({ path: `/cities/${key.split(":")[0]}/${key.split(":")[1]}` });
   for (const r of roamers) out.push({ path: `/roamer/${r.slug}`, lastmod: r.updatedAt });
   for (const g of guides) out.push({ path: `/guides/${g.slug}`, lastmod: g.updatedAt });
+  if (posts.length) out.push({ path: "/blog", alternates: [locale] });
+  for (const bp of posts) out.push({ path: `/blog/${bp.slug}`, lastmod: bp.updatedAt, alternates: [locale] });
   for (const q of questions) out.push({ path: `/questions/${q.slug}`, lastmod: q.updatedAt, alternates: [locale] });
   return out;
 }

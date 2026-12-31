@@ -483,3 +483,59 @@ export const getCityCategoryCounts = cache(async () => {
   for (const r of rs) for (const e of r.expertise) add(r.cityId, e.id, 1);
   return out;
 });
+
+/* ---------- blog ---------- */
+
+const blogInclude = {
+  city: { include: { translations: true } },
+  category: { include: { translations: true } },
+} satisfies Prisma.BlogPostInclude;
+
+type BlogRow = Prisma.BlogPostGetPayload<{ include: typeof blogInclude }>;
+
+function toBlogView(p: BlogRow, locale: Locale) {
+  const city = p.city ? pickTr(p.city, locale) : null;
+  const cat = p.category ? pickTr(p.category, locale) : null;
+  return {
+    id: p.id,
+    slug: p.slug,
+    locale: p.locale,
+    title: p.title,
+    summary: p.summary,
+    body: p.body,
+    coverUrl: p.coverUrl,
+    authorName: p.authorName,
+    status: p.status,
+    publishedAt: p.publishedAt,
+    updatedAt: p.updatedAt,
+    citySlug: p.city?.slug ?? null,
+    cityName: city?.name ?? null,
+    categorySlug: p.category?.slug ?? null,
+    categoryName: cat?.name ?? null,
+  };
+}
+export type BlogView = ReturnType<typeof toBlogView>;
+
+export async function getBlogPosts(locale: Locale, f: { city?: string; category?: string; take?: number; excludeId?: string } = {}) {
+  const rows = await db.blogPost.findMany({
+    where: {
+      status: "PUBLISHED",
+      locale,
+      ...(f.city ? { city: { slug: f.city } } : {}),
+      ...(f.category ? { category: { slug: f.category } } : {}),
+      ...(f.excludeId ? { id: { not: f.excludeId } } : {}),
+    },
+    include: blogInclude,
+    orderBy: { publishedAt: "desc" },
+    take: f.take ?? 24,
+  });
+  return rows.map((r) => toBlogView(r, locale));
+}
+
+export async function getBlogPostBySlug(locale: Locale, slug: string) {
+  const row = await db.blogPost.findUnique({ where: { slug }, include: blogInclude });
+  return row ? toBlogView(row, locale) : null;
+}
+
+/** Total published posts across locales (used to decide whether to list the blog in the sitemap). */
+export const countPublishedPosts = cache(async () => db.blogPost.count({ where: { status: "PUBLISHED" } }));

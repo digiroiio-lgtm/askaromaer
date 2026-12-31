@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
 import { buildMetadata, breadcrumbLd, collectionLd, faqLd } from "@/lib/seo";
-import { getAllCities, getCategories, getCategory, getCityCategoryCounts, getGuides, getQuestions, getRoamers } from "@/lib/queries";
+import { getAllCities, getBlogPosts, getCategories, getCategory, getCityCategoryCounts, getGuides, getQuestions, getRoamers } from "@/lib/queries";
 import { MIN_INDEX_ITEMS } from "@/lib/constants";
 import { fmt } from "@/lib/format";
 import { Breadcrumbs, HubContent, HubCta, JsonLd, SectionHeader, CtaBand, EmptyState } from "@/components/ui";
+import { BlogCard } from "@/components/BlogCard";
 import { GuideTile, QuestionRow, RoamerCard } from "@/components/cards";
 
 type Props = { params: Promise<{ locale: string; category: string }> };
@@ -29,6 +30,7 @@ export default async function CategoryPage({ params }: Props) {
   const { category: slug } = await params;
   const cat = await getCategory(locale, slug);
   if (!cat) notFound();
+  const posts = await getBlogPosts(locale, { category: slug, take: 3 });
   const counts = await getCityCategoryCounts();
   const [questions, guides, roamers, cities, cats] = await Promise.all([
     getQuestions(locale, { categories: [slug], pageSize: 8, sort: "popular" }),
@@ -85,6 +87,12 @@ export default async function CategoryPage({ params }: Props) {
         <SectionHeader title={t.common.relatedTopics} />
         <div className="flex flex-wrap gap-2">{others.map((c) => <Link key={c.id} className="chip hover:bg-brand-50" href={href(locale, `/categories/${c.slug}`)}>{c.name}</Link>)}</div>
       </section>
+      {posts.length > 0 && (
+        <section className="container-x mt-10">
+          <SectionHeader title={t.blog.fromBlog} link={href(locale, "/blog")} linkLabel={t.common.seeAll} />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{posts.map((p) => <BlogCard key={p.id} p={p} locale={locale} t={t} />)}</div>
+        </section>
+      )}
       <CtaBand title={t.roamers.bandTitle} text={t.roamers.bandText} cta={t.roamers.bandCta} href={href(locale, "/become-a-roamer")} image="/images/hero/cta-coast.jpg" />
     </>
   );
