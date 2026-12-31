@@ -165,6 +165,8 @@ async function toRoamerViews(rows: RoamerRow[], locale: Locale) {
       minPrice: minOffer ? { cents: minOffer.priceCents, currency: minOffer.currency } : null,
       rating: ratings.get(r.id) ?? null,
       freeSlots: freeMap.get(r.id) ?? 0,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
     };
   });
 }

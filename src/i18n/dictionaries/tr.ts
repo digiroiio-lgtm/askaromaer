@@ -235,6 +235,7 @@ const tr = {
     noRoamers: "Bu şehirde henüz onaylı Roamer yok.",
   },
   profile: {
+    exploreCity: "{city} şehir rehberi",
     about: "Hakkında",
     expertise: "Uzmanlık alanları",
     languages: "Konuştuğu diller",

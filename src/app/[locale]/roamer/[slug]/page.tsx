@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
 import { buildMetadata, breadcrumbLd, abs } from "@/lib/seo";
-import { getRoamerBySlug, getGuides, getReviews } from "@/lib/queries";
+import { getRoamerBySlug, getGuides, getReviews, getCityCategoryCounts } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { db } from "@/lib/db";
+import { MIN_INDEX_ITEMS } from "@/lib/constants";
 import { date, fmt, money, timeAgo, excerpt } from "@/lib/format";
 import { Icon, VerifiedBadge } from "@/components/Icon";
 import { Avatar, Breadcrumbs, JsonLd, Notice, Stars, SectionHeader } from "@/components/ui";
@@ -39,26 +40,53 @@ export default async function RoamerProfilePage({ params }: Props) {
   if (!r) notFound();
   const isOwner = user?.id === r.userId;
   if (r.status !== "APPROVED" && !isOwner && !can.isAdmin(user)) notFound();
-  const [reviews, guides, slots, answers] = await Promise.all([
+  const [reviews, guides, slots, answers, counts] = await Promise.all([
     getReviews({ roamerId: r.id }, 8),
     getGuides(locale, {}).then((gs) => gs.filter((g) => g.roamerId === r.id)),
     db.availabilitySlot.findMany({ where: { roamerId: r.id, isBooked: false, startsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" }, take: 12 }),
     db.answer.findMany({ where: { authorId: r.userId, status: "PUBLISHED", question: { status: "PUBLISHED" } }, include: { question: { select: { slug: true, title: true, locale: true } } }, orderBy: { createdAt: "desc" }, take: 4 }),
+    getCityCategoryCounts(),
   ]);
   const profileUrl = href(locale, `/roamer/${slug}`);
+  const cityUrl = abs(href(locale, `/cities/${r.citySlug}`));
+  const person = {
+    "@type": "Person",
+    "@id": `${abs(profileUrl)}#person`,
+    name: r.name,
+    description: r.headline,
+    jobTitle: r.headline,
+    url: abs(profileUrl),
+    image: r.photoUrl ? abs(r.photoUrl) : undefined,
+    homeLocation: { "@type": "Place", name: `${r.cityName}, ${r.country}`, url: cityUrl },
+    knowsLanguage: r.languages,
+    knowsAbout: r.expertise.map((e) => e.name),
+    ...(r.rating && r.rating.count > 0
+      ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(r.rating.avg.toFixed(1)), reviewCount: r.rating.count, bestRating: 5, worstRating: 1 } }
+      : {}),
+    ...(reviews.length
+      ? { review: reviews.map((rv) => ({ "@type": "Review", author: { "@type": "Person", name: rv.author.name }, datePublished: rv.createdAt.toISOString().slice(0, 10), reviewBody: rv.comment, reviewRating: { "@type": "Rating", ratingValue: rv.rating, bestRating: 5, worstRating: 1 } })) }
+      : {}),
+    ...(r.offers.length
+      ? {
+          makesOffer: r.offers.map((o) => ({
+            "@type": "Offer",
+            name: fmt(t.profile.minutes, { n: o.durationMin }),
+            price: (o.priceCents / 100).toFixed(2),
+            priceCurrency: o.currency,
+            availability: slots.length ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
+            url: `${abs(profileUrl)}#book`,
+            itemOffered: { "@type": "Service", name: `${r.headline} — ${r.cityName}`, serviceType: r.expertise.map((e) => e.name).join(", ") || undefined },
+          })),
+        }
+      : {}),
+  };
   const ld = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
     url: abs(profileUrl),
-    mainEntity: {
-      "@type": "Person",
-      name: r.name,
-      description: r.headline,
-      image: r.photoUrl ? abs(r.photoUrl) : undefined,
-      homeLocation: { "@type": "Place", name: `${r.cityName}, ${r.country}` },
-      knowsLanguage: r.languages,
-      knowsAbout: r.expertise.map((e) => e.name),
-    },
+    dateCreated: r.createdAt.toISOString(),
+    dateModified: r.updatedAt.toISOString(),
+    mainEntity: person,
   };
 
   return (
@@ -92,13 +120,14 @@ export default async function RoamerProfilePage({ params }: Props) {
             <div className="grid sm:grid-cols-2 gap-5 mt-4">
               <div>
                 <h3 className="font-sans text-[14px] font-semibold text-ink-2 mb-2">{t.profile.expertise}</h3>
-                <div className="flex flex-wrap gap-2">{r.expertise.map((e) => <Link key={e.slug} href={href(locale, "/roamers", { expertise: e.slug })} className="chip hover:bg-brand-50">{e.name}</Link>)}</div>
+                <div className="flex flex-wrap gap-2">{r.expertise.map((e) => <Link key={e.slug} href={(counts.get(`${r.citySlug}:${e.slug}`) ?? 0) >= MIN_INDEX_ITEMS ? href(locale, `/cities/${r.citySlug}/${e.slug}`) : href(locale, "/roamers", { expertise: e.slug })} className="chip hover:bg-brand-50">{e.name}</Link>)}</div>
               </div>
               <div>
                 <h3 className="font-sans text-[14px] font-semibold text-ink-2 mb-2">{t.profile.languages}</h3>
                 <div className="flex flex-wrap gap-2">{r.languages.map((l) => <span key={l} className="chip">{t.languages[l as keyof typeof t.languages] ?? l}</span>)}</div>
               </div>
             </div>
+            <p className="mt-4 text-[14px]"><Link className="link-orange" href={href(locale, `/cities/${r.citySlug}`)}>{fmt(t.profile.exploreCity, { city: r.cityName })} →</Link></p>
           </section>
 
           <section className="mt-8">

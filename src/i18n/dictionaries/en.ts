@@ -237,6 +237,7 @@ const en: Dictionary = {
     noRoamers: "There are no approved Roamers in this city yet.",
   },
   profile: {
+    exploreCity: "{city} city guide",
     about: "About",
     expertise: "Expertise",
     languages: "Languages",
