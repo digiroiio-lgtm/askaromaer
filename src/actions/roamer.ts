@@ -22,10 +22,17 @@ const profileFields = {
   languages: z.array(z.enum(SPOKEN_LANGUAGES)).min(1),
 };
 
-const applySchema = z.object({
-  ...profileFields,
-  evidence: str(5, 500),
+const startSchema = z.object({
+  city: z.string().min(1),
+  years: z.coerce.number().int().min(0).max(80),
   consent: z.literal("on"),
+});
+const completeSchema = z.object({
+  headline: str(10, 120),
+  bio: str(40, 3000),
+  expertise: z.array(z.string()).min(1),
+  languages: z.array(z.enum(SPOKEN_LANGUAGES)).min(1),
+  evidence: str(5, 500),
 });
 const guestSchema = z.object({ name: str(2, 80), email: z.string().trim().toLowerCase().email().max(160), password: z.string().min(8).max(200) });
 
@@ -40,14 +47,15 @@ async function uniqueSlug(name: string) {
   return slug;
 }
 
-export async function applyRoamerAction(_: FormState, fd: FormData): Promise<FormState> {
+/** Step 1 of the application: account + city + years. Creates a DRAFT profile (not visible, not reviewed yet). */
+export async function applyRoamerStartAction(_: FormState, fd: FormData): Promise<FormState> {
   const locale = formLocale(fd);
   const t = getDictionary(locale);
   const data = read(fd);
-  let user = await getCurrentUser();
+  const user = await getCurrentUser();
   let userId = user?.id;
   let userName = user?.name ?? "";
-  const parsed = applySchema.safeParse(data);
+  const parsed = startSchema.safeParse(data);
   const guest = user ? null : guestSchema.safeParse(data);
   if (!parsed.success || (guest && !guest.success)) {
     const a = parsed.success ? {} : zodErrors(parsed.error, locale).fields;
@@ -57,7 +65,6 @@ export async function applyRoamerAction(_: FormState, fd: FormData): Promise<For
   if (user?.roamer) return { error: t.become.alreadyApplied.replace("{status}", t.statuses[user.roamer.status as keyof typeof t.statuses] ?? user.roamer.status) };
   const city = await db.city.findUnique({ where: { slug: parsed.data.city } });
   if (!city) return { error: t.common.genericError, fields: { city: t.errors.required } };
-  const cats = await db.category.findMany({ where: { slug: { in: parsed.data.expertise } } });
 
   if (!userId && guest?.success) {
     if (await db.user.findUnique({ where: { email: guest.data.email } })) return { error: t.auth.emailTaken, fields: { email: t.auth.emailTaken } };
@@ -70,24 +77,35 @@ export async function applyRoamerAction(_: FormState, fd: FormData): Promise<For
   }
   if (!userId) return { error: t.common.loginRequired };
 
-  const profile = await db.roamerProfile.create({
+  await db.roamerProfile.create({
+    data: { userId, slug: await uniqueSlug(userName), cityId: city.id, yearsInCity: parsed.data.years, headline: "", bio: "", languages: locale, status: "DRAFT" },
+  });
+  await db.userRole.upsert({ where: { userId_role: { userId, role: "ROAMER" } }, update: {}, create: { userId, role: "ROAMER" } });
+  redirect(href(locale, "/roamer-dashboard/profile", { step: "2", started: "1" }));
+}
+
+/** Step 2: profile details + verification evidence. Moves DRAFT -> PENDING and notifies admins. */
+export async function completeRoamerApplicationAction(_: FormState, fd: FormData): Promise<FormState> {
+  const locale = formLocale(fd);
+  const t = getDictionary(locale);
+  const user = await getCurrentUser();
+  if (!user?.roamer || user.roamer.status !== "DRAFT") return { error: t.common.forbidden };
+  const parsed = completeSchema.safeParse(read(fd));
+  if (!parsed.success) return zodErrors(parsed.error, locale);
+  const cats = await db.category.findMany({ where: { slug: { in: parsed.data.expertise } } });
+  const profile = await db.roamerProfile.update({
+    where: { id: user.roamer.id },
     data: {
-      userId,
-      slug: await uniqueSlug(userName),
-      cityId: city.id,
-      yearsInCity: parsed.data.years,
       headline: parsed.data.headline,
       bio: parsed.data.bio,
       languages: parsed.data.languages.join(","),
       status: "PENDING",
-      expertise: { connect: cats.map((c) => ({ id: c.id })) },
+      expertise: { set: cats.map((c) => ({ id: c.id })) },
       verifications: { create: [{ type: "APPLICATION", evidence: parsed.data.evidence }] },
     },
   });
-  await db.userRole.upsert({ where: { userId_role: { userId, role: "ROAMER" } }, update: {}, create: { userId, role: "ROAMER" } });
-  // default offers (inactive until roamer sets prices)
   const admins = await db.userRole.findMany({ where: { role: "ADMIN" }, select: { userId: true } });
-  await Promise.all(admins.map((a) => notify(a.userId, "ROAMER_APPLICATION", userName, profile.headline, href(locale, "/admin", { tab: "roamers" }))));
+  await Promise.all(admins.map((a) => notify(a.userId, "ROAMER_APPLICATION", user.name, profile.headline, href(locale, "/admin", { tab: "roamers" }))));
   redirect(href(locale, "/roamer-dashboard", { applied: "1" }));
 }
 

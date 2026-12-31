@@ -33,7 +33,7 @@ export default async function PanelPage({ params, searchParams }: Props) {
       </div>
       {(await searchParams).applied && <TrackOnMount name="generate_lead" params={{ lead_type: "roamer_application" }} stripParam="applied" />}
       {(await searchParams).applied && <Notice kind="success">{t.become.success}</Notice>}
-      <Notice kind={r.status === "APPROVED" ? "success" : r.status === "PENDING" ? "warn" : "error"}><StatusPill status={r.status} label={t.statuses[r.status as keyof typeof t.statuses]} /> <span className="ml-2">{statusText}</span></Notice>
+      <Notice kind={r.status === "APPROVED" ? "success" : r.status === "PENDING" || r.status === "DRAFT" ? "warn" : "error"}><StatusPill status={r.status} label={t.statuses[r.status as keyof typeof t.statuses]} /> <span className="ml-2">{statusText}</span>{r.status === "DRAFT" && <Link className="link-orange ml-2" href={href(locale, "/roamer-dashboard/profile", { step: "2" })}>{t.panel.completeTitle} →</Link>}</Notice>
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[[t.panel.totalEarnings, money(earn._sum.payeeEarningsCents ?? 0, "EUR", locale)], [t.panel.pendingBookings, confirmed], [t.panel.publishedGuides, published], [t.panel.answersGiven, answers]].map(([l, v]) => (
           <div key={String(l)} className="card p-5"><div className="text-[28px] font-bold">{v}</div><div className="text-[14px] text-ink-2">{l}</div></div>

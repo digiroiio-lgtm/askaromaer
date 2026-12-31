@@ -34,7 +34,7 @@ export default async function AdminPage({ params, searchParams }: Props) {
 
   let body: React.ReactNode = null;
   if (tab === "roamers") {
-    const list = await db.roamerProfile.findMany({ include: { user: true, city: { include: { translations: true } }, verifications: { orderBy: { createdAt: "desc" } } }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] });
+    const list = await db.roamerProfile.findMany({ where: { status: { not: "DRAFT" } }, include: { user: true, city: { include: { translations: true } }, verifications: { orderBy: { createdAt: "desc" } } }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] });
     body = (
       <ul className="space-y-3">
         {list.map((r) => (
