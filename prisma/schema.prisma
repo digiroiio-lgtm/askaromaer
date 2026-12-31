@@ -28,14 +28,15 @@ model User {
   roamerProfile RoamerProfile?
   questions     Question[]
   answers       Answer[]
-  bookings      Booking[]          @relation("TravelerBookings")
+  bookings      Booking[]            @relation("TravelerBookings")
   purchases     GuidePurchase[]
   reviews       Review[]
   payments      Payment[]
   notifications Notification[]
-  reports       ModerationReport[] @relation("Reporter")
-  modActions    ModerationAction[] @relation("ModActor")
+  reports       ModerationReport[]   @relation("Reporter")
+  modActions    ModerationAction[]   @relation("ModActor")
   verifications VerificationRecord[] @relation("Reviewer")
+  guideRequests GuideRequest[]
 }
 
 // One account, many capabilities: TRAVELER (default), ROAMER, ADMIN
@@ -69,21 +70,36 @@ model City {
   timezone  String   @default("UTC")
   createdAt DateTime @default(now())
 
-  translations CityTranslation[]
-  roamers      RoamerProfile[]
-  questions    Question[]
-  guides       Guide[]
+  translations  CityTranslation[]
+  roamers       RoamerProfile[]
+  questions     Question[]
+  guides        Guide[]
+  blogPosts     BlogPost[]
+  guideRequests GuideRequest[]
+}
+
+model GuideRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  cityId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city      City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cityId])
 }
 
 model CityTranslation {
-  id      String @id @default(cuid())
-  cityId  String
-  locale  String
-  name    String
-  country String
+  id       String @id @default(cuid())
+  cityId   String
+  locale   String
+  name     String
+  country  String
   locative String // Turkish locative form e.g. "Lizbon’da"; equals name for other locales
-  intro   String
-  city    City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  intro    String
+  body     String @default("") // long-form text, paragraphs separated by blank line
+  faq      String @default("[]") // JSON: [{ q, a }]
+  city     City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
 
   @@unique([cityId, locale])
 }
@@ -97,6 +113,7 @@ model Category {
   translations CategoryTranslation[]
   questions    Question[]
   guides       Guide[]
+  blogPosts    BlogPost[]
   roamers      RoamerProfile[]
 }
 
@@ -106,6 +123,8 @@ model CategoryTranslation {
   locale      String
   name        String
   description String
+  body        String   @default("")
+  faq         String   @default("[]")
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([categoryId, locale])
@@ -142,26 +161,26 @@ model RoamerProfile {
 }
 
 model VerificationRecord {
-  id           String    @id @default(cuid())
-  roamerId     String
-  type         String // RESIDENCE | IDENTITY | APPLICATION
-  evidence     String // free text / link supplied by applicant (no document storage in MVP)
-  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED
-  note         String?
-  reviewerId   String?
-  reviewedAt   DateTime?
-  createdAt    DateTime  @default(now())
-  roamer       RoamerProfile @relation(fields: [roamerId], references: [id], onDelete: Cascade)
-  reviewer     User?         @relation("Reviewer", fields: [reviewerId], references: [id])
+  id         String        @id @default(cuid())
+  roamerId   String
+  type       String // RESIDENCE | IDENTITY | APPLICATION
+  evidence   String // free text / link supplied by applicant (no document storage in MVP)
+  status     String        @default("PENDING") // PENDING | APPROVED | REJECTED
+  note       String?
+  reviewerId String?
+  reviewedAt DateTime?
+  createdAt  DateTime      @default(now())
+  roamer     RoamerProfile @relation(fields: [roamerId], references: [id], onDelete: Cascade)
+  reviewer   User?         @relation("Reviewer", fields: [reviewerId], references: [id])
 }
 
 model ConsultationOffer {
-  id          String  @id @default(cuid())
+  id          String        @id @default(cuid())
   roamerId    String
   durationMin Int // 15 | 30 | 60
   priceCents  Int
-  currency    String  @default("EUR")
-  active      Boolean @default(true)
+  currency    String        @default("EUR")
+  active      Boolean       @default(true)
   roamer      RoamerProfile @relation(fields: [roamerId], references: [id], onDelete: Cascade)
   bookings    Booking[]
 
@@ -169,11 +188,11 @@ model ConsultationOffer {
 }
 
 model AvailabilitySlot {
-  id       String   @id @default(cuid())
+  id       String        @id @default(cuid())
   roamerId String
   startsAt DateTime
   endsAt   DateTime
-  isBooked Boolean  @default(false)
+  isBooked Boolean       @default(false)
   roamer   RoamerProfile @relation(fields: [roamerId], references: [id], onDelete: Cascade)
   booking  Booking?
 
@@ -263,9 +282,9 @@ model Guide {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  roamer    RoamerProfile  @relation(fields: [roamerId], references: [id])
-  city      City           @relation(fields: [cityId], references: [id])
-  category  Category       @relation(fields: [categoryId], references: [id])
+  roamer    RoamerProfile   @relation(fields: [roamerId], references: [id])
+  city      City            @relation(fields: [cityId], references: [id])
+  category  Category        @relation(fields: [categoryId], references: [id])
   chapters  GuideChapter[]
   purchases GuidePurchase[]
   reviews   Review[]
@@ -319,20 +338,20 @@ model Review {
 }
 
 model Payment {
-  id                  String   @id @default(cuid())
-  userId              String
-  purpose             String // BOOKING | GUIDE
-  bookingId           String?
-  amountCents         Int
-  platformFeeCents    Int
-  payeeEarningsCents  Int
-  payeeRoamerId       String
-  currency            String
-  provider            String // test | stripe
-  providerRef         String?
-  status              String   @default("PENDING") // PENDING | SUCCEEDED | FAILED | REFUNDED
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                 String   @id @default(cuid())
+  userId             String
+  purpose            String // BOOKING | GUIDE
+  bookingId          String?
+  amountCents        Int
+  platformFeeCents   Int
+  payeeEarningsCents Int
+  payeeRoamerId      String
+  currency           String
+  provider           String // test | stripe
+  providerRef        String?
+  status             String   @default("PENDING") // PENDING | SUCCEEDED | FAILED | REFUNDED
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   user     User           @relation(fields: [userId], references: [id])
   booking  Booking?       @relation(fields: [bookingId], references: [id])
@@ -357,15 +376,15 @@ model Notification {
 
 // Complaints / flags raised by users
 model ModerationReport {
-  id          String    @id @default(cuid())
-  reporterId  String
-  targetType  String // QUESTION | ANSWER | GUIDE | ROAMER | REVIEW
-  targetId    String
-  reason      String
-  status      String    @default("OPEN") // OPEN | RESOLVED | DISMISSED
-  createdAt   DateTime  @default(now())
-  resolvedAt  DateTime?
-  reporter    User      @relation("Reporter", fields: [reporterId], references: [id])
+  id         String    @id @default(cuid())
+  reporterId String
+  targetType String // QUESTION | ANSWER | GUIDE | ROAMER | REVIEW
+  targetId   String
+  reason     String
+  status     String    @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  reporter   User      @relation("Reporter", fields: [reporterId], references: [id])
 }
 
 // Audit trail of admin decisions
@@ -383,4 +402,26 @@ model ModerationAction {
 model PlatformSetting {
   key   String @id
   value String
+}
+
+model BlogPost {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  locale      String
+  title       String
+  summary     String
+  body        String // markdown subset: ##, ###, lists, **bold**, [links](url)
+  coverUrl    String?
+  cityId      String?
+  categoryId  String?
+  authorName  String
+  status      String    @default("DRAFT") // DRAFT | PUBLISHED
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  city     City?     @relation(fields: [cityId], references: [id])
+  category Category? @relation(fields: [categoryId], references: [id])
+
+  @@index([status, locale, publishedAt])
 }

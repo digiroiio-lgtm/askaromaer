@@ -42,7 +42,7 @@ export function ActionForm({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          const fd = new FormData(e.currentTarget);
+          const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
           startTransition(() => formAction(fd));
         }}
       >

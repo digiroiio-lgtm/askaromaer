@@ -2,17 +2,17 @@ import Link from "next/link";
 import Image from "next/image";
 import { resolveLocale } from "@/i18n";
 import { href } from "@/i18n/config";
-import { buildMetadata, breadcrumbLd } from "@/lib/seo";
+import { buildMetadata, breadcrumbLd, faqLd as buildFaqLd, abs } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/auth";
-import { getAllCities, getCategories, getRoamers } from "@/lib/queries";
+import { getAllCities, getRoamers } from "@/lib/queries";
 import { db } from "@/lib/db";
-import { platformFeePercent, SPOKEN_LANGUAGES } from "@/lib/constants";
+import { platformFeePercent } from "@/lib/constants";
 import { fmt } from "@/lib/format";
 import { Icon, VerifiedBadge, type IconName } from "@/components/Icon";
 import { Avatar, CtaBand, JsonLd, Notice, StatStrip } from "@/components/ui";
-import { ActionForm, CheckGroup, Input, Select, Textarea, FieldError } from "@/components/forms";
+import { ActionForm, Input, Select, FieldError } from "@/components/forms";
 import { SubmitButton } from "@/components/client";
-import { applyRoamerAction } from "@/actions/roamer";
+import { applyRoamerStartAction } from "@/actions/roamer";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await resolveLocale(params);
@@ -21,19 +21,27 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function BecomeRoamerPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await resolveLocale(params);
-  const [user, cities, cats, roamers, feeSetting] = await Promise.all([
-    getCurrentUser(), getAllCities(locale), getCategories(locale), getRoamers(locale, { pageSize: 12 }),
+  const [user, cities, roamers, feeSetting] = await Promise.all([
+    getCurrentUser(), getAllCities(locale), getRoamers(locale, { pageSize: 12 }),
     db.platformSetting.findUnique({ where: { key: "platformFeePercent" } }),
   ]);
   const fee = feeSetting ? Number(feeSetting.value) : platformFeePercent();
   const testimonials = roamers.items.filter((r) => r.motivation).slice(0, 3);
   const badge = roamers.items.find((r) => r.slug === "can-demir") ?? roamers.items[0];
-  const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: t.become.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
+  const faqLd = buildFaqLd(t.become.faq);
+  const howToLd = {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: t.become.howTitle,
+    description: t.become.metaDescription,
+    step: t.become.steps.map((st, i) => ({ "@type": "HowToStep", position: i + 1, name: st.title, text: st.text, url: `${abs(href(locale, "/become-a-roamer"))}#how` })),
+  };
+  const needed = [...cities].sort((a, b) => a.roamerCount - b.roamerCount).slice(0, 8);
   const whyIcons: IconName[] = ["globe", "coins", "laptop", "users"];
 
   return (
     <>
-      <JsonLd data={[faqLd, breadcrumbLd([{ name: t.nav.home, url: href(locale) }, { name: t.become.metaTitle.split(" — ")[0], url: href(locale, "/become-a-roamer") }])]} />
+      <JsonLd data={[faqLd, howToLd, breadcrumbLd([{ name: t.nav.home, url: href(locale) }, { name: t.become.metaTitle.split(" — ")[0], url: href(locale, "/become-a-roamer") }])]} />
       {/* HERO */}
       <section className="relative overflow-hidden bg-cream -mt-[72px] pt-[72px]">
         <div className="absolute inset-y-0 right-0 w-full md:w-[44%]">
@@ -134,7 +142,8 @@ export default async function BecomeRoamerPage({ params }: { params: Promise<{ l
               <Link href={href(locale, "/roamer-dashboard")} className="btn btn-primary w-full py-3">{t.become.goPanel}</Link>
             </div>
           ) : (
-            <ActionForm action={applyRoamerAction} locale={locale} className="space-y-3.5 mt-4">
+            <ActionForm action={applyRoamerStartAction} locale={locale} className="space-y-3.5 mt-4">
+              <p className="text-[12.5px] font-semibold text-brand">{t.become.stepLabel1}</p>
               {user ? <p className="text-[13px] text-ink-2">{fmt(t.become.loggedInAs, { name: user.name })}</p> : (
                 <>
                   <Input name="name" label={t.become.name} srLabel icon={<Icon name="user" size={18} />} autoComplete="name" required />
@@ -144,20 +153,11 @@ export default async function BecomeRoamerPage({ params }: { params: Promise<{ l
               )}
               <Select name="city" label={t.become.city} srLabel icon={<Icon name="pin" size={18} />} options={cities.map((c) => ({ value: c.slug, label: `${c.name}, ${c.country}` }))} />
               <Input name="years" type="number" min={0} max={80} label={t.become.years} srLabel icon={<Icon name="calendar" size={18} />} required />
-              <details className="rounded-[10px] border border-[#ded5c8] bg-white px-3.5 py-2.5">
-                <summary className="cursor-pointer text-[13px] text-ink-2 flex items-center gap-2"><Icon name="layers" size={18} />{t.become.expertise}</summary>
-                <div className="mt-3"><CheckGroup name="expertise" label={t.become.expertise} options={cats.map((c) => ({ value: c.slug, label: c.name }))} columns={2} /></div>
-              </details>
-              <FieldError name="expertise" />
-              <CheckGroup name="languages" label={t.become.languages} options={SPOKEN_LANGUAGES.map((l) => ({ value: l, label: t.languages[l] }))} defaultValues={[locale === "tr" ? "tr" : locale]} columns={2} />
-              <Input name="headline" label={t.become.headline} srLabel maxLength={120} required />
-              <Textarea name="bio" label={t.become.bio} rows={4} minLength={40} required />
-              <Input name="evidence" label={t.become.evidence} srLabel required />
               <label className="flex items-start gap-2 text-[13px] text-ink">
                 <input type="checkbox" name="consent" className="check mt-0.5" required /> {t.become.consent}
               </label>
               <FieldError name="consent" />
-              <SubmitButton className="btn btn-primary w-full py-3.5 text-[16px]">{t.become.submit} <Icon name="arrowRight" size={18} /></SubmitButton>
+              <SubmitButton className="btn btn-primary w-full py-3.5 text-[16px]">{t.become.next} <Icon name="arrowRight" size={18} /></SubmitButton>
               <p className="flex gap-2 text-[12px] text-ink-2"><Icon name="shield" size={20} className="flex-none" />{t.become.privacy}</p>
             </ActionForm>
           )}
@@ -181,6 +181,16 @@ export default async function BecomeRoamerPage({ params }: { params: Promise<{ l
           </div>
         </section>
       )}
+
+      <section className="container-x mt-12">
+        <h2 className="text-[30px]">{t.become.citiesNeededTitle}</h2>
+        <p className="text-ink-2 mt-1 max-w-[680px]">{t.become.citiesNeededText}</p>
+        <div className="flex flex-wrap gap-2 mt-4">
+          {needed.map((c) => (
+            <Link key={c.slug} href={href(locale, `/cities/${c.slug}`)} className="chip hover:bg-brand-50">{c.name}{c.roamerCount === 0 ? ` · ${t.become.citiesNeededNone}` : ""}</Link>
+          ))}
+        </div>
+      </section>
 
       <section className="container-x mt-12 max-w-[860px]">
         <h2 className="text-[30px]">{t.become.faqTitle}</h2>
